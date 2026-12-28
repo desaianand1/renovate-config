@@ -2,91 +2,86 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:best-practices",
+    "security:only-security-updates",
     "mergeConfidence:all-badges",
     ":semanticCommits"
   ],
   "timezone": "America/Chicago",
-  "schedule": ["* * 1-3 * *", "* * 15-17 * *"],
   "osvVulnerabilityAlerts": true,
-  "minimumReleaseAge": "14 days",
+  "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
   "rebaseWhen": "conflicted",
+  "prCreation": "immediate",
+  "automergeType": "pr",
   "platformAutomerge": false,
-  "prCreation": "not-pending",
+  "configMigration": false,
 
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["security"],
-    "automerge": true,
-    "automergeType": "pr",
+    "groupName": "security fixes",
+    "prConcurrentLimit": 5,
     "semanticCommitType": "fix",
     "semanticCommitScope": "security"
   },
 
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-3 1 * *"],
+    "automerge": false
+  },
+
   "packageRules": [
     {
-      "description": "Auto-merge Node.js Docker base image patches after 3-day hold",
-      "matchManagers": ["dockerfile"],
-      "matchDepNames": ["node"],
-      "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "automergeType": "branch",
-      "semanticCommitType": "fix",
-      "semanticCommitScope": "deps",
-      "minimumReleaseAge": "3 days"
+      "description": "Automerge non-major updates once CI is green. Only security fixes and the monthly maintenance groups are enabled, so this never touches routine updates.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "automerge": true
     },
     {
-      "description": "Auto-merge .node-version / .nvmrc patches after 3-day hold",
-      "matchManagers": ["nvm", "nodenv"],
-      "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "automergeType": "branch",
-      "semanticCommitType": "fix",
-      "semanticCommitScope": "deps",
-      "minimumReleaseAge": "3 days"
+      "description": "Majors, security or not, always get their own PR and a human merge. separateMajorMinor keeps them out of the grouped security PR.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
     },
     {
-      "description": "Auto-merge GitHub Actions digest/patch updates (CI supply chain)",
+      "description": "Monthly: Docker base-image digests and patches, plus Node runtime patches, in one automerged PR.",
+      "matchManagers": ["dockerfile", "docker-compose", "nvm", "nodenv"],
+      "matchUpdateTypes": ["patch", "digest", "pinDigest", "pin"],
+      "enabled": true,
+      "groupName": "monthly image maintenance",
+      "schedule": ["* 0-3 1 * *"],
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Monthly: GitHub Actions SHA pins and patches in one PR. Workflow changes run with repo secrets, so this one is merged by hand.",
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["patch", "digest"],
-      "automerge": true,
-      "automergeType": "branch",
+      "matchUpdateTypes": ["patch", "digest", "pinDigest", "pin"],
+      "enabled": true,
+      "groupName": "monthly actions maintenance",
+      "schedule": ["* 0-3 1 * *"],
       "semanticCommitType": "ci",
       "semanticCommitScope": "deps"
     },
     {
-      "description": "Auto-merge dev dependency patches after 14-day hold",
-      "matchDepTypes": ["devDependencies"],
-      "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "automergeType": "branch"
-    },
-    {
-      "description": "Require dashboard approval for ALL major updates",
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true,
+      "description": "Nothing that edits workflow files is automerged.",
+      "matchFileNames": [".github/workflows/**"],
       "automerge": false
     },
     {
-      "description": "Disable routine npm production dependency minor/patch (noise)",
-      "matchManagers": ["npm"],
-      "matchDepTypes": ["dependencies"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "enabled": false
-    },
-    {
-      "description": "Always allow npm vulnerability fixes (overrides disable above)",
-      "matchCategories": ["security"],
+      "description": "Lockfile maintenance is the only path for sub-dependency fixes; keep it enabled and manual.",
+      "matchUpdateTypes": ["lockFileMaintenance"],
       "enabled": true,
-      "automerge": true,
-      "semanticCommitType": "fix",
-      "semanticCommitScope": "security"
+      "automerge": false
     },
     {
-      "description": "Docker major version bumps need manual review",
-      "matchManagers": ["dockerfile"],
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true,
+      "description": "Edge-facing proxies: take patches without the release-age hold.",
+      "matchDepNames": ["traefik", "cloudflare/cloudflared"],
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Credential-handling libraries and stateful database images always need a human merge.",
+      "matchDepNames": ["cross-keychain", "@napi-rs/keyring", "postgres", "valkey/valkey"],
       "automerge": false
     }
   ]
