@@ -63,8 +63,13 @@
       "semanticCommitScope": "deps"
     },
     {
-      "description": "Nothing that edits workflow files is automerged.",
+      "description": "Nothing that edits workflow files or actions is automerged, security fixes included.",
       "matchFileNames": [".github/workflows/**"],
+      "automerge": false
+    },
+    {
+      "description": "Composite actions live outside .github/workflows, so also block by manager.",
+      "matchManagers": ["github-actions"],
       "automerge": false
     },
     {
@@ -74,10 +79,11 @@
       "automerge": false
     },
     {
-      "description": "Edge-facing proxies: take patches without the release-age hold.",
+      "description": "Edge-facing proxies: take patches without the release-age hold, but a person merges them.",
       "matchDepNames": ["traefik", "cloudflare/cloudflared"],
       "matchUpdateTypes": ["patch"],
-      "minimumReleaseAge": "0 days"
+      "minimumReleaseAge": "0 days",
+      "automerge": false
     },
     {
       "description": "Credential-handling libraries and stateful database images always need a human merge.",
